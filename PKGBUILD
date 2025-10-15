@@ -1,26 +1,20 @@
 # Contributor: dreieck (https://aur.archlinux.org/account/dreieck)
 # Contributor: Jacob McSwain (https://aur.archlinux.org/account/USA-RedDragon)
-pkgname=cuttlefish-base-git
-epoch=1
-pkgver=r6181.20240702.8b6907327
+pkgname=cuttlefish-base
+pkgver=1.27.0
 pkgrel=1
 pkgdesc="Cuttlefish Android Virtual Device companion package contains set of tools and binaries required to boot up and manage Cuttlefish Android Virtual Device that are used in all deployments."
-arch=(any)
+arch=(x86_64)
 license=(Apache)
 url="https://github.com/google/android-cuttlefish"
-makedepends=("git")
 depends=(
-    "dnsmasq"
-    "python"
-)
-provides=(
-  "${pkgname%-git}"
-)
-conflicts=(
-  "${pkgname%-git}"
+  "dnsmasq"
+  "iproute2"
+  "iptables-nft"
+  "python"
 )
 source=(
-  "${pkgname%-git}::git+https://github.com/google/android-cuttlefish.git"
+  https://github.com/google/android-cuttlefish/archive/refs/tags/v${pkgver}.tar.gz
   "0001-Fixup-init.d-service-to-be-used-in-usr-bin-for-syste.patch"
   "cuttlefish-host-resources.service"
   "cuttlefish-base.install"
@@ -38,31 +32,14 @@ sha256sums=(
 install="cuttlefish-base.install"
 
 prepare() {
-  cd "$srcdir/${pkgname%-git}"
+  cd "$srcdir/android-cuttlefish-$pkgver"
 
+  sed -i "s/ebtables-legacy/ebtables/g" base/debian/cuttlefish-base.cuttlefish-host-resources.init
   patch base/debian/cuttlefish-base.cuttlefish-host-resources.init < "${srcdir}"/0001-Fixup-init.d-service-to-be-used-in-usr-bin-for-syste.patch
-  git log > git.log
-}
-
-pkgver() {
-  cd "$srcdir/${pkgname%-git}"
-
-  _rev="$(git rev-list --count HEAD)"
-  _date="$(git log -1 --date=format:"%Y%m%d" --format="%ad")"
-  _hash="$(git rev-parse --short HEAD)"
-
-  if [ -z "${_rev}" ]; then
-    error "Could not determine git commit count."
-    return 1
-  else
-    printf '%s' "r${_rev}.${_date}.${_hash}"
-  fi
 }
 
 package() {
-  install -Dm0644 "${srcdir}/cuttlefish-host-resources.service" "$pkgdir/usr/lib/systemd/system/cuttlefish-host-resources.service"
-
-  cd "$srcdir/${pkgname%-git}"
+  cd "$srcdir/android-cuttlefish-$pkgver"
 
   install -Dvm0644 base/debian/cuttlefish-base.cuttlefish-host-resources.default "$pkgdir/etc/default/cuttlefish-host-resources"
   install -Dvm0755 base/debian/cuttlefish-base.cuttlefish-host-resources.init "$pkgdir/usr/bin/cuttlefish-host-resources"
@@ -70,22 +47,12 @@ package() {
 
   install -Dvm0644 base/host/packages/cuttlefish-base/etc/modules-load.d/cuttlefish-common.conf "$pkgdir/etc/modules-load.d/cuttlefish-common.conf"
 
-  install -Dvm0755 base/host/deploy/install_zip.sh "$pkgdir/usr/bin/install_zip.sh"
+  # install -Dvm0755 base/host/deploy/install_zip.sh "$pkgdir/usr/bin/install_zip.sh"
   install -Dvm0755 base/host/deploy/capability_query.py "$pkgdir/usr/lib/cuttlefish-common/bin/capability_query.py"
-  install -Dvm0755 base/host/deploy/unpack_boot_image.py "$pkgdir/usr/lib/cuttlefish-common/bin/unpack_boot_image.py"
+  # install -Dvm0755 base/host/deploy/unpack_boot_image.py "$pkgdir/usr/lib/cuttlefish-common/bin/unpack_boot_image.py"
 
   install -Dvm0644 base/debian/copyright "$pkgdir/usr/share/licenses/$pkgname/LICENSE-debian"
-  install -dvm0755 "$pkgdir/usr/share/doc/$_pkgname"
-  ln -svr "$pkgdir/usr/share/licenses/$pkgname/LICENSE-debian" "$pkgdir/usr/share/doc/$_pkgname/LICENSE-debian"
-  install -Dvm0644 base/debian/changelog "$pkgdir/usr/share/doc/$_pkgname/changelog-debian"
-
-  for _docfile in CONTRIBUTING.md README.md git.log; do
-    install -Dvm0644 "${_docfile}" "${pkgdir}/usr/share/doc/${pkgname%-git}/${_docfile}"
-  done
-  for _licensefile in LICENSE; do
-    install -Dvm0644 "${_licensefile}" "${pkgdir}/usr/share/licenses/${pkgname}/$(basename "${_licensefile}")"
-    ln -svr "${pkgdir}/usr/share/licenses/${pkgname}/$(basename "${_licensefile}")" "${pkgdir}/usr/share/doc/${pkgname%-git}/$(basename "${_licensefile}")"
-  done
+  install -Dvm0644 LICENSE "$pkgdir/usr/share/licenses/${pkgname}/LICENSE"
 }
 
 # vim: ft=sh:ts=4:sw=4:et:nowrap
